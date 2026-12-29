@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "ZeeWheel CRM",
+    "slug": "zeewheel-crm-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "backgroundColor": "#FFFFFF",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.zeewheel.crm"
+    },
+    "android": {
+      "package": "com.zeewheel.crm",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "permissions": [
+        "INTERNET",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "RECORD_AUDIO",
+        "READ_PHONE_STATE"
+      ]
+    },
+    "plugins": [
+      "expo-font"
+    ]
+  }
+}
