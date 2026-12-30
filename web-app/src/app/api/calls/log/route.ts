@@ -4,7 +4,8 @@ import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { DB } from '@/lib/db';
 import { ensureExtendedTables } from '@/lib/ensure-tables';
-import { setting, storagePath } from '@/lib/helpers';
+import { setting } from '@/lib/helpers';
+import { uploadBufferToStorage } from '@/lib/r2-storage';
 import { handleApiError, requireUser } from '@/lib/perm';
 import { Lead } from '@/lib/workflow';
 
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     let durationSec = 0;
     let notes = '';
     let recordingUrl: string | null = null;
-    let recordingStorage: 'local' | null = null;
+    let recordingStorage: 'r2' | 'local' | null = null;
 
     const recEnabled = (await setting('call_recording_enabled', '0')) === '1';
 
@@ -43,11 +44,10 @@ export async function POST(req: Request) {
         const ext = path.extname(file.name || '').toLowerCase().replace('.', '') || 'm4a';
         const filename = `call-${leadId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
         const key = `calls/${leadId}/${filename}`;
-        const abs = storagePath(`uploads/${key}`);
-        await fs.mkdir(path.dirname(abs), { recursive: true });
-        await fs.writeFile(abs, Buffer.from(await file.arrayBuffer()));
-        recordingUrl = `/api/profile/file?key=${encodeURIComponent(key)}`;
-        recordingStorage = 'local';
+        const buf = Buffer.from(await file.arrayBuffer());
+        const up = await uploadBufferToStorage(key, buf, file.type || 'audio/mp4');
+        recordingUrl = up.url;
+        recordingStorage = up.storage;
       }
     } else {
       const body = await req.json();

@@ -17,8 +17,28 @@ async function ensureColumn(table: string, column: string, definition: string): 
   }
 }
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __gdTablesEnsured: boolean | undefined;
+}
+
+async function ensureIndex(table: string, indexName: string, columns: string): Promise<void> {
+  try {
+    const exists = await DB.val<number>(
+      `SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
+      [table, indexName]
+    );
+    if (!exists) {
+      await DB.exec(`CREATE INDEX \`${indexName}\` ON \`${table}\` (${columns})`);
+    }
+  } catch {
+    // ignore if table/column differs or index already exists
+  }
+}
+
 export async function ensureExtendedTables(): Promise<void> {
-  if (ensured) return;
+  if (global.__gdTablesEnsured || ensured) return;
   try {
     await DB.exec(`
       CREATE TABLE IF NOT EXISTS attendance (
@@ -266,7 +286,20 @@ export async function ensureExtendedTables(): Promise<void> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
 
+    // High-impact production performance indexes
+    await ensureIndex('leads', 'idx_leads_list_perf', 'deleted_at, merged_into, created_at');
+    await ensureIndex('leads', 'idx_leads_assignee_status', 'assigned_to, status_id');
+    await ensureIndex('leads', 'idx_leads_branch_created', 'branch_id, created_at');
+    await ensureIndex('leads', 'idx_leads_source_created', 'source_id, created_at');
+    await ensureIndex('inspections', 'idx_insp_inspector_status', 'inspector_id, status');
+    await ensureIndex('inspections', 'idx_insp_lead_id', 'lead_id, id');
+    await ensureIndex('calls', 'idx_calls_lead_id', 'lead_id, id');
+    await ensureIndex('followups', 'idx_fu_status_due', 'status, due_at');
+    await ensureIndex('notifications', 'idx_notif_user_read', 'user_id, is_read, id');
+    await ensureIndex('user_sessions', 'idx_sess_hash', 'session_hash');
+
     ensured = true;
+    global.__gdTablesEnsured = true;
   } catch (err) {
     console.error('[ensureExtendedTables]', err);
   }

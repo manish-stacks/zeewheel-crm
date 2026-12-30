@@ -4,6 +4,7 @@ import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { DB } from '@/lib/db';
 import { getAllSettings, invalidateSettingsCache, storagePath } from '@/lib/helpers';
+import { getR2Config, putToR2 } from '@/lib/r2-storage';
 import { handleApiError, need, requireUser } from '@/lib/perm';
 
 async function saveSetting(key: string, value: string) {
@@ -90,10 +91,23 @@ export async function POST(req: Request) {
           return NextResponse.json({ ok: false, error: 'Only .apk files are allowed.' }, { status: 422 });
         }
         const safeName = `zeewheel-${version.replace(/[^a-zA-Z0-9._-]/g, '') || 'latest'}-${crypto.randomBytes(3).toString('hex')}.apk`;
-        const abs = storagePath(`apk/${safeName}`);
-        await fs.mkdir(path.dirname(abs), { recursive: true });
-        await fs.writeFile(abs, Buffer.from(await file.arrayBuffer()));
-        uploadedFileName = safeName;
+        const buf = Buffer.from(await file.arrayBuffer());
+        const r2 = getR2Config();
+        if (r2) {
+          try {
+            const url = await putToR2(r2, `apk/${safeName}`, buf, 'application/vnd.android.package-archive');
+            externalUrl = url;
+            uploadedFileName = safeName;
+          } catch (err) {
+            console.error('[R2 APK upload fallback to local]', err);
+          }
+        }
+        if (!externalUrl) {
+          const abs = storagePath(`apk/${safeName}`);
+          await fs.mkdir(path.dirname(abs), { recursive: true });
+          await fs.writeFile(abs, buf);
+          uploadedFileName = safeName;
+        }
       }
     } else {
       const body = await req.json();

@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { handleApiError, requireUser } from '@/lib/perm';
 import { ensureExtendedTables } from '@/lib/ensure-tables';
+import { getR2Config, putToR2 } from '@/lib/r2-storage';
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -24,12 +25,28 @@ export async function POST(req: Request) {
     const origName = (file.name || 'attachment').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
     const ext = path.extname(origName).toLowerCase() || '.bin';
     const storedName = `chat_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`;
+    const buf = Buffer.from(await file.arrayBuffer());
+    const r2 = getR2Config();
+    if (r2) {
+      try {
+        const url = await putToR2(r2, `chat/${storedName}`, buf, file.type || 'application/octet-stream');
+        return NextResponse.json({
+          ok: true,
+          url,
+          name: file.name || origName,
+          type: file.type || 'application/octet-stream',
+          storage: 'r2',
+        });
+      } catch (err) {
+        console.error('[R2 chat upload fallback to local]', err);
+      }
+    }
+
     const storageRoot = process.env.STORAGE_PATH
       ? path.resolve(process.cwd(), process.env.STORAGE_PATH)
       : path.resolve(process.cwd(), 'storage');
     const dir = path.join(storageRoot, 'chat');
     await fs.mkdir(dir, { recursive: true });
-    const buf = Buffer.from(await file.arrayBuffer());
     await fs.writeFile(path.join(dir, storedName), buf);
 
     return NextResponse.json({
@@ -37,6 +54,7 @@ export async function POST(req: Request) {
       url: `/api/chat/upload?file=${encodeURIComponent(storedName)}`,
       name: file.name || origName,
       type: file.type || 'application/octet-stream',
+      storage: 'local',
     });
   } catch (err) {
     return handleApiError(err);

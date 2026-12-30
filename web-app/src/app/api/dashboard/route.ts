@@ -66,14 +66,25 @@ export async function GET(req: Request) {
     if (branch) { bw += ' AND bk.branch_id = ?'; bp.push(branch); }
 
     const k: Record<string, number> = {};
-    k.total_leads = await lc('l.created_at BETWEEN ? AND ?', F);
-    k.today_leads = await lc('DATE(l.created_at) = CURDATE()');
-    k.new_leads = await lc("s.slug IN ('new','assigned') AND l.created_at BETWEEN ? AND ?", F);
-    k.contacted = await lc("l.created_at BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM calls cx WHERE cx.lead_id = l.id AND cx.outcome = 'connected')", F);
-    k.interested = await lc("s.slug = 'interested'");
-    k.followups_due = Number((await DB.val(`SELECT COUNT(*) FROM followups f JOIN leads l ON l.id = f.lead_id JOIN lead_statuses s ON s.id = l.status_id WHERE ${LW} AND f.status = 'pending' AND f.due_at <= NOW()`, lp)) || 0);
-    k.insp_scheduled = Number((await DB.val(`SELECT COUNT(*) FROM bookings bk WHERE ${bw} AND bk.status IN ('requested','confirmed','inspector_assigned','on_the_way','reached','started')`, bp)) || 0);
-    k.insp_completed = Number((await DB.val(`SELECT COUNT(*) FROM bookings bk WHERE ${bw} AND bk.status = 'completed' AND bk.updated_at BETWEEN ? AND ?`, [...bp, ...F])) || 0);
+    const [totalLeads, todayLeads, newLeads, contacted, interested, followupsDue, inspScheduled, inspCompleted] =
+      await Promise.all([
+        lc('l.created_at BETWEEN ? AND ?', F),
+        lc('DATE(l.created_at) = CURDATE()'),
+        lc("s.slug IN ('new','assigned') AND l.created_at BETWEEN ? AND ?", F),
+        lc("l.created_at BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM calls cx WHERE cx.lead_id = l.id AND cx.outcome = 'connected')", F),
+        lc("s.slug = 'interested'"),
+        DB.val(`SELECT COUNT(*) FROM followups f JOIN leads l ON l.id = f.lead_id JOIN lead_statuses s ON s.id = l.status_id WHERE ${LW} AND f.status = 'pending' AND f.due_at <= NOW()`, lp),
+        DB.val(`SELECT COUNT(*) FROM bookings bk WHERE ${bw} AND bk.status IN ('requested','confirmed','inspector_assigned','on_the_way','reached','started')`, bp),
+        DB.val(`SELECT COUNT(*) FROM bookings bk WHERE ${bw} AND bk.status = 'completed' AND bk.updated_at BETWEEN ? AND ?`, [...bp, ...F]),
+      ]);
+    k.total_leads = totalLeads;
+    k.today_leads = todayLeads;
+    k.new_leads = newLeads;
+    k.contacted = contacted;
+    k.interested = interested;
+    k.followups_due = Number(followupsDue || 0);
+    k.insp_scheduled = Number(inspScheduled || 0);
+    k.insp_completed = Number(inspCompleted || 0);
 
     if (canPurchases) {
       const pr = await DB.row<any>(

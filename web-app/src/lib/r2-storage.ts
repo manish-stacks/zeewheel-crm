@@ -31,7 +31,12 @@ function sha256Hex(data: Buffer | string): string {
   return crypto.createHash('sha256').update(data).digest('hex');
 }
 
-async function putToR2(cfg: R2Config, objectKey: string, body: Buffer, contentType: string): Promise<string> {
+export async function putToR2(
+  cfg: R2Config,
+  objectKey: string,
+  body: Buffer,
+  contentType: string
+): Promise<string> {
   const region = 'auto';
   const service = 's3';
   const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
@@ -97,6 +102,38 @@ async function putToR2(cfg: R2Config, objectKey: string, body: Buffer, contentTy
   return endpoint;
 }
 
+/**
+ * Universal file uploader:
+ * - Uploads to Cloudflare R2 if R2_* env vars are configured.
+ * - Automatically falls back to local disk (`storage/uploads/...`) if R2 is not configured or fails.
+ */
+export async function uploadBufferToStorage(
+  objectKey: string,
+  buf: Buffer,
+  contentType = 'application/octet-stream'
+): Promise<{ url: string; key: string; storage: 'r2' | 'local' }> {
+  const cleanKey = objectKey.replace(/^[/\\]+/, '');
+  const r2 = getR2Config();
+  if (r2) {
+    try {
+      const url = await putToR2(r2, cleanKey, buf, contentType);
+      return { url, key: cleanKey, storage: 'r2' };
+    } catch (err) {
+      console.error('[R2 Upload fallback to local]', err);
+    }
+  }
+
+  const localAbs = storagePath(`uploads/${cleanKey}`);
+  await fs.mkdir(path.dirname(localAbs), { recursive: true });
+  await fs.writeFile(localAbs, buf);
+
+  return {
+    url: `/api/profile/file?key=${encodeURIComponent(cleanKey)}`,
+    key: cleanKey,
+    storage: 'local',
+  };
+}
+
 export async function uploadEmployeeFile(
   file: File,
   folder: 'photo' | 'aadhaar' | 'pan',
@@ -113,25 +150,5 @@ export async function uploadEmployeeFile(
   const ext = mimeMap[file.type] || (['jpg', 'jpeg', 'png', 'webp', 'pdf'].includes(origExt) ? origExt : 'bin');
   const filename = `${folder}-${userId}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
   const objectKey = `employees/${userId}/${filename}`;
-
-  const r2 = getR2Config();
-  if (r2) {
-    try {
-      const url = await putToR2(r2, objectKey, buf, file.type || 'application/octet-stream');
-      return { url, key: objectKey, storage: 'r2' };
-    } catch (err) {
-      console.error('[R2 Upload fallback to local]', err);
-    }
-  }
-
-  // Automatic local storage fallback when R2 is not configured (or fails)
-  const localAbs = storagePath(`uploads/${objectKey}`);
-  await fs.mkdir(path.dirname(localAbs), { recursive: true });
-  await fs.writeFile(localAbs, buf);
-
-  return {
-    url: `/api/profile/file?key=${encodeURIComponent(objectKey)}`,
-    key: objectKey,
-    storage: 'local',
-  };
+  return uploadBufferToStorage(objectKey, buf, file.type || 'application/octet-stream');
 }
