@@ -85,7 +85,7 @@ export async function POST(req: Request) {
         reg_no: cleanReg(body.reg_no),
         brand_id: brandId,
         model_id: modelId,
-        mfg_year: body.year ? Number(body.year) : null,
+        mfg_year: body.mfgYear || body.year ? Number(body.mfgYear || body.year) : null,
         vehicle_location: body.location || body.address,
         area: body.area || body.pincode,
         expected_price: parseMoney(body.price),

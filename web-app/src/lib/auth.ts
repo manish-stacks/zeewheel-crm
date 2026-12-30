@@ -147,16 +147,24 @@ export async function getSessionUser(rawToken?: string | null): Promise<AuthUser
   );
   if (!sess || sess.revoked) return null;
 
-  const timeoutMin = Math.max(5, Number(await setting('session_timeout_min', 60)));
+  const timeoutMin = Math.max(5, Number(await setting('session_timeout_min', 1440)));
+  const nowStr = nowMySQL();
   if (sess.last_activity) {
-    const lastMs = new Date(sess.last_activity.replace(' ', 'T') + '+05:30').getTime();
-    if (!Number.isNaN(lastMs) && Date.now() - lastMs > timeoutMin * 60_000) {
-      await DB.exec('UPDATE user_sessions SET revoked = 1 WHERE id = ?', [sess.id]);
-      return null;
+    // Parse both timestamps in the exact same IST basis (prevents UTC MySQL NOW() vs IST mismatch!)
+    const lastMs = new Date(String(sess.last_activity).replace(' ', 'T') + '+05:30').getTime();
+    const nowMs = new Date(nowStr.replace(' ', 'T') + '+05:30').getTime();
+    if (!Number.isNaN(lastMs) && !Number.isNaN(nowMs)) {
+      const diffMs = nowMs - lastMs;
+      if (diffMs > timeoutMin * 60_000) {
+        await DB.exec('UPDATE user_sessions SET revoked = 1 WHERE id = ?', [sess.id]);
+        return null;
+      }
+      if (diffMs > 60_000 || diffMs < 0) {
+        await DB.exec('UPDATE user_sessions SET last_activity = ? WHERE id = ?', [nowStr, sess.id]);
+      }
     }
-    if (Date.now() - lastMs > 60_000) {
-      await DB.exec('UPDATE user_sessions SET last_activity = NOW() WHERE id = ?', [sess.id]);
-    }
+  } else {
+    await DB.exec('UPDATE user_sessions SET last_activity = ? WHERE id = ?', [nowStr, sess.id]);
   }
 
   const u = await DB.row<any>(

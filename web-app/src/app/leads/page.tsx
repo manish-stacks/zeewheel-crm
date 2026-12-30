@@ -404,7 +404,10 @@ export default function LeadsPage() {
                       </td>
                       <td>
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{r.customer_name}</div>
-                        <div className="text-zinc-500 dark:text-zinc-400 text-[11px]">{r.mobile}</div>
+                        <div className="text-zinc-500 dark:text-zinc-400 text-[11px]">
+                          {r.mobile}
+                          {r.city ? ` · ${r.city}` : ''}
+                        </div>
                       </td>
                       <td>
                         <div>{[r.brand_name, r.model_name].filter(Boolean).join(' ') || '—'}</div>

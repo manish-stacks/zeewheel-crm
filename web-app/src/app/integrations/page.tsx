@@ -13,6 +13,8 @@ import {
   RefreshCw,
   Share2,
   ShieldCheck,
+  Trash2,
+  Plus,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import { useApp } from '@/components/AppContext';
@@ -30,6 +32,8 @@ export default function IntegrationsPage() {
   const [newRawKey, setNewRawKey] = useState('');
   const [metaTokenDraft, setMetaTokenDraft] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
+  const [newSourceName, setNewSourceName] = useState('');
+  const [addingSource, setAddingSource] = useState(false);
   const [copiedId, setCopiedId] = useState('');
 
   const canEdit = can('integrations', 'edit');
@@ -90,6 +94,39 @@ export default function IntegrationsPage() {
     }
   };
 
+  const addSource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSourceName.trim()) return;
+    setAddingSource(true);
+    try {
+      await apiFetch('/api/integrations', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'add_source', name: newSourceName.trim() }),
+      });
+      setNewSourceName('');
+      toast('Source added!');
+      await load();
+    } catch (err: any) {
+      toast(err.message, 'error');
+    } finally {
+      setAddingSource(false);
+    }
+  };
+
+  const deleteSource = async (id: number, name: string) => {
+    if (!(await confirmDialog(`Delete source "${name}"?`, { danger: true, confirmText: 'Delete' }))) return;
+    try {
+      await apiFetch('/api/integrations', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete_source', id }),
+      });
+      toast('Source deleted');
+      await load();
+    } catch (err: any) {
+      toast(err.message, 'error');
+    }
+  };
+
   const base = origin || 'https://your-domain.com';
   const leadUrl = `${base}/api/lead`;
   const metaUrl = `${base}/api/meta`;
@@ -103,11 +140,12 @@ export default function IntegrationsPage() {
   -d '{
     "name": "Ravi Kumar",
     "mobile": "9876543210",
+    "email": "ravi@example.com",
     "city": "Delhi",
     "reg_no": "DL3CAB1234",
     "brand": "Maruti Suzuki",
     "model": "Swift",
-    "year": 2020,
+    "mfgYear": 2020,
     "price": 450000,
     "source": "Website",
     "remarks": "Urgent sale"
@@ -121,11 +159,12 @@ export default function IntegrationsPage() {
   body: JSON.stringify({
     name: 'Ravi Kumar',
     mobile: '9876543210',
+    email: 'ravi@example.com',
     city: 'Delhi',
     reg_no: 'DL3CAB1234',
     brand: 'Maruti Suzuki',
     model: 'Swift',
-    year: 2020,
+    mfgYear: 2020,
     price: 450000,
     source: 'Website', // ya 'Google Ads', 'Landing Page'
     remarks: 'Urgent sale',
@@ -144,11 +183,12 @@ curl_setopt_array($ch, [
   CURLOPT_POSTFIELDS => json_encode([
     'name' => 'Ravi Kumar',
     'mobile' => '9876543210',
+    'email' => 'ravi@example.com',
     'city' => 'Delhi',
     'reg_no' => 'DL3CAB1234',
     'brand' => 'Maruti Suzuki',
     'model' => 'Swift',
-    'year' => 2020,
+    'mfgYear' => 2020,
     'price' => 450000,
     'source' => 'Website',
   ]),
@@ -162,11 +202,12 @@ res = requests.post(
     json={
         'name': 'Ravi Kumar',
         'mobile': '9876543210',
+        'email': 'ravi@example.com',
         'city': 'Delhi',
         'reg_no': 'DL3CAB1234',
         'brand': 'Maruti Suzuki',
         'model': 'Swift',
-        'year': 2020,
+        'mfgYear': 2020,
         'price': 450000,
         'source': 'Website',
     },
@@ -375,13 +416,32 @@ print(res.json())`,
       {/* TAB 2: SOURCE PERFORMANCE */}
       {tab === 'sources' && (
         <div className="zw-card overflow-hidden">
-          <div className="border-b border-zinc-100 px-6 py-4 dark:border-zinc-800">
-            <h2 className="text-base font-extrabold text-zinc-900 dark:text-white">
-              Source Performance (Last 30 Days)
-            </h2>
-            <p className="mt-0.5 text-xs text-zinc-500">
-              Developer ko API mein exact ye <strong>source</strong> value pass karne bolo taaki har channel ke leads &amp; conversions cleanly track ho sakein.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-6 py-4 dark:border-zinc-800">
+            <div>
+              <h2 className="text-base font-extrabold text-zinc-900 dark:text-white">
+                Source Performance (Last 30 Days)
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-500">
+                Developer ko API mein exact ye <strong>source</strong> value pass karne bolo taaki har channel ke leads &amp; conversions cleanly track ho sakein.
+              </p>
+            </div>
+            {canEdit && (
+              <form onSubmit={addSource} className="flex items-center gap-2">
+                <input
+                  value={newSourceName}
+                  onChange={(e) => setNewSourceName(e.target.value)}
+                  placeholder="New source name (e.g. GMB)"
+                  className="h-9 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs text-zinc-900 outline-none focus:border-primary focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
+                />
+                <button
+                  type="submit"
+                  disabled={addingSource || !newSourceName.trim()}
+                  className="inline-flex h-9 items-center gap-1 rounded-xl bg-[#ED1C24] px-3 text-xs font-bold text-white shadow-sm hover:brightness-110 disabled:opacity-50"
+                >
+                  <Plus size={14} /> Add
+                </button>
+              </form>
+            )}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -417,14 +477,26 @@ print(res.json())`,
                         <td className="px-6 py-3 font-bold text-emerald-600">{won}</td>
                         <td className="px-6 py-3 font-semibold text-zinc-600 dark:text-zinc-300">{conv}%</td>
                         <td className="px-6 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => copy(s.name, `src-${s.id}`)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                          >
-                            {copiedId === `src-${s.id}` ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
-                            Copy
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => copy(s.name, `src-${s.id}`)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                            >
+                              {copiedId === `src-${s.id}` ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
+                              Copy
+                            </button>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                onClick={() => deleteSource(Number(s.id), s.name)}
+                                title="Delete source"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-white text-rose-500 hover:bg-rose-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-rose-950/40"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -511,8 +583,9 @@ print(res.json())`,
                   {[
                     ['mobile (or phone)', 'Yes', '10-digit customer mobile number (duplicates auto-detect hote hain)'],
                     ['name', 'No', 'Customer ka naam (default: API Lead)'],
+                    ['email', 'No', 'Customer ka email address'],
                     ['source', 'No', 'Lead source name e.g. Website, Google Ads, Facebook, Landing Page'],
-                    ['brand / model / year', 'No', 'Vehicle brand, model aur manufacturing year'],
+                    ['brand / model / mfgYear', 'No', 'Vehicle brand, model aur manufacturing year (year bhi accepted hai)'],
                     ['reg_no / price / city', 'No', 'Registration number, expected price aur city'],
                     ['remarks / campaign', 'No', 'Customer note ya UTM campaign name'],
                   ].map(([f, r, d]) => (

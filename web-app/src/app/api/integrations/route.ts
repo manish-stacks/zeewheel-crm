@@ -119,6 +119,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === 'add_source') {
+      const name = String(body.name || '').trim().slice(0, 80);
+      if (!name) return NextResponse.json({ ok: false, error: 'Source name is required.' }, { status: 422 });
+      const exists = await DB.val<number>('SELECT id FROM lead_sources WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
+      if (exists) return NextResponse.json({ ok: false, error: 'Source already exists.' }, { status: 422 });
+      const id = await DB.insert('lead_sources', { name, is_active: 1 });
+      return NextResponse.json({ ok: true, id, name });
+    }
+
+    if (action === 'delete_source') {
+      const id = Number(body.id || 0);
+      if (!id) return NextResponse.json({ ok: false, error: 'Source id is required.' }, { status: 422 });
+      const usedCount = Number((await DB.val<number>('SELECT COUNT(*) FROM leads WHERE source_id = ?', [id])) || 0);
+      if (usedCount > 0) {
+        return NextResponse.json(
+          { ok: false, error: `Cannot delete — ${usedCount} lead(s) use this source.` },
+          { status: 422 }
+        );
+      }
+      await DB.exec('DELETE FROM lead_sources WHERE id = ?', [id]);
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ ok: false, error: 'Unknown action.' }, { status: 400 });
   } catch (err) {
     return handleApiError(err);
