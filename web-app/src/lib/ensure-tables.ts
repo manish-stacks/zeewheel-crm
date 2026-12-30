@@ -269,6 +269,9 @@ export async function ensureExtendedTables(): Promise<void> {
     // Optional call recording URL on calls table
     await ensureColumn('calls', 'recording_url', 'VARCHAR(500) NULL');
 
+    // Allow admins to view/copy Master API Key multiple times
+    await ensureColumn('api_keys', 'raw_key', 'VARCHAR(120) NULL');
+
     // Sticky Notes & Reminders
     await DB.exec(`
       CREATE TABLE IF NOT EXISTS sticky_notes (

@@ -3,14 +3,16 @@ import { NextResponse } from 'next/server';
 import { DB } from '@/lib/db';
 import { handleApiError, need, requireUser } from '@/lib/perm';
 import { setting, invalidateSettingsCache } from '@/lib/helpers';
+import { ensureExtendedTables } from '@/lib/ensure-tables';
 
 export async function GET(req: Request) {
   try {
     const { user, perms } = await requireUser();
     await need(user, perms, 'integrations', 'view', req);
+    await ensureExtendedTables();
     const [apiKeys, rules, webhooks, templates, sources] = await Promise.all([
       DB.all(
-        `SELECT ak.id, ak.name, ak.key_prefix, ak.source_id, ak.branch_id, ak.is_active, ak.last_used_at, ak.created_at,
+        `SELECT ak.id, ak.name, ak.key_prefix, ak.raw_key, ak.source_id, ak.branch_id, ak.is_active, ak.last_used_at, ak.created_at,
                 ls.name AS source_name, br.name AS branch_name
          FROM api_keys ak
          LEFT JOIN lead_sources ls ON ls.id = ak.source_id
@@ -57,6 +59,7 @@ export async function POST(req: Request) {
     const action = String(body.action || '');
 
     if (action === 'create_key' || action === 'regenerate_master_key') {
+      await ensureExtendedTables();
       if (action === 'regenerate_master_key') {
         await DB.exec('UPDATE api_keys SET is_active = 0 WHERE is_active = 1');
       }
@@ -66,6 +69,7 @@ export async function POST(req: Request) {
         name: action === 'regenerate_master_key' ? 'Master Universal API Key' : (body.name || 'API Key'),
         key_prefix: raw.slice(0, 8),
         key_hash: hash,
+        raw_key: raw,
         source_id: body.source_id ? Number(body.source_id) : null,
         branch_id: body.branch_id ? Number(body.branch_id) : null,
         is_active: 1,

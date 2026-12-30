@@ -7,6 +7,8 @@ import {
   Check,
   Code2,
   Copy,
+  Eye,
+  EyeOff,
   KeyRound,
   PhoneCall,
   Plug,
@@ -30,6 +32,7 @@ export default function IntegrationsPage() {
   const [origin, setOrigin] = useState('');
   const [data, setData] = useState<any>({ apiKeys: [], webhooks: [], sources: [], metaVerifyToken: 'gaadidesk-meta-verify' });
   const [newRawKey, setNewRawKey] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [metaTokenDraft, setMetaTokenDraft] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
   const [newSourceName, setNewSourceName] = useState('');
@@ -61,6 +64,7 @@ export default function IntegrationsPage() {
   };
 
   const activeKey = (data.apiKeys || []).find((k: any) => k.is_active);
+  const fullKey = newRawKey || activeKey?.raw_key || '';
 
   const regenerateMasterKey = async () => {
     if (activeKey && !(await confirmDialog('Regenerate Master API Key? Purani key disable ho jayegi.'))) return;
@@ -131,7 +135,7 @@ export default function IntegrationsPage() {
   const leadUrl = `${base}/api/lead`;
   const metaUrl = `${base}/api/meta`;
   const callUrl = `${base}/api/calls/incoming`;
-  const sampleKey = newRawKey || 'YOUR_MASTER_API_KEY';
+  const sampleKey = fullKey || 'YOUR_MASTER_API_KEY';
 
   const snippets: Record<Lang, string> = {
     curl: `curl -X POST '${leadUrl}' \\
@@ -297,16 +301,42 @@ print(res.json())`,
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-zinc-50 px-4 py-3 dark:bg-zinc-800/60">
-              <KeyRound size={16} className="text-zinc-400" />
-              <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+            <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-zinc-50 px-4 py-3 dark:bg-zinc-800/60">
+              <KeyRound size={16} className="shrink-0 text-zinc-400" />
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-zinc-600 dark:text-zinc-300">
                 Active Key:{' '}
                 <strong className="font-mono text-zinc-900 dark:text-white">
-                  {activeKey ? `${activeKey.key_prefix}••••••••••••••••••••••••` : 'Not generated yet'}
+                  {activeKey
+                    ? fullKey
+                      ? showKey
+                        ? fullKey
+                        : `${activeKey.key_prefix}••••••••••••••••••••••••`
+                      : `${activeKey.key_prefix}•••• (click Regenerate once to enable Copy/Show)`
+                    : 'Not generated yet'}
                 </strong>
               </span>
+              {fullKey && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((v) => !v)}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                    title={showKey ? 'Hide key' : 'Show key'}
+                  >
+                    {showKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copy(fullKey, 'master-copy')}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-[11px] font-bold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    {copiedId === 'master-copy' ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                    Copy
+                  </button>
+                </>
+              )}
               {activeKey?.last_used_at ? (
-                <span className="ml-auto text-[11px] text-zinc-400">Last used: {fdt(activeKey.last_used_at)}</span>
+                <span className="text-[11px] text-zinc-400">Last used: {fdt(activeKey.last_used_at)}</span>
               ) : null}
             </div>
           </div>
