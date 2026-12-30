@@ -45,11 +45,13 @@ export async function POST(req: Request) {
     }
 
     await DB.insert('webhook_logs', {
-      source: body.source || apiKey.name || 'api',
+      api_key_id: apiKey.id,
+      endpoint: '/api/lead',
       payload: JSON.stringify(body).slice(0, 10000),
+      result: `source=${body.source || apiKey.name || 'api'}`,
+      http_code: 200,
       ip: getClientIp(req),
-      status: 'received',
-    });
+    }).catch(() => {});
 
     const dups = await Lead.duplicates(mobile, body.reg_no);
     if (dups.length > 0) {

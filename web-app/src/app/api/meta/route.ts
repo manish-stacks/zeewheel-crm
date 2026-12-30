@@ -19,10 +19,12 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     await DB.insert('webhook_logs', {
-      source: 'meta',
+      api_key_id: null,
+      endpoint: '/api/meta',
       payload: JSON.stringify(body).slice(0, 10000),
-      status: 'received',
-    });
+      result: 'received',
+      http_code: 200,
+    }).catch(() => {});
 
     const entries = Array.isArray(body.entry) ? body.entry : [];
     for (const entry of entries) {

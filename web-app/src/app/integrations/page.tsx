@@ -660,10 +660,15 @@ print(res.json())`,
                   (data.webhooks || []).map((w: any) => (
                     <tr key={w.id}>
                       <td className="whitespace-nowrap px-5 py-3 text-zinc-500">{fdt(w.created_at)}</td>
-                      <td className="px-5 py-3 font-bold text-zinc-900 dark:text-white">{w.source || '—'}</td>
+                      <td className="px-5 py-3 font-bold text-zinc-900 dark:text-white">
+                        {w.endpoint || w.key_name || '—'}
+                        {w.result ? (
+                          <div className="text-[10px] font-normal text-zinc-400">{w.result}</div>
+                        ) : null}
+                      </td>
                       <td className="px-5 py-3">
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                          {w.status}
+                          {w.http_code || 200}
                         </span>
                       </td>
                       <td className="max-w-md truncate px-5 py-3 font-mono text-[11px] text-zinc-500">{w.payload}</td>

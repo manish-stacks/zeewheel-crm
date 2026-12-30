@@ -37,10 +37,12 @@ export async function POST(req: Request) {
     const notes = String(body.notes || `${sourceLabel} call received (${durationSec}s)`).trim();
 
     await DB.insert('webhook_logs', {
-      source: sourceLabel.toLowerCase() || 'call',
+      api_key_id: null,
+      endpoint: '/api/calls/incoming',
       payload: JSON.stringify(body).slice(0, 10000),
+      result: `source=${sourceLabel.toLowerCase() || 'call'}`,
+      http_code: 200,
       ip: getClientIp(req),
-      status: 'received',
     }).catch(() => {});
 
     // Check existing lead by mobile
