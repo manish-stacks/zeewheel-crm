@@ -5,7 +5,7 @@ const TOKEN_KEY = 'af_auth_token';
 const BASE_URL_KEY = 'af_api_base_url';
 
 // Default local LAN placeholder (change directly from the Login screen gear icon!)
-export const DEFAULT_BASE_URL = 'http://192.168.1.10:3000';
+export const DEFAULT_BASE_URL = 'https://crm.zeewheel.com'; // 'http://192.168.1.10:3000';
 
 let cachedToken: string | null = null;
 let cachedBaseUrl: string | null = null;

@@ -34,6 +34,7 @@ export default function IntegrationsPage() {
   const [newRawKey, setNewRawKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [metaTokenDraft, setMetaTokenDraft] = useState('');
+  const [metaPageTokenDraft, setMetaPageTokenDraft] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
   const [newSourceName, setNewSourceName] = useState('');
   const [addingSource, setAddingSource] = useState(false);
@@ -87,9 +88,14 @@ export default function IntegrationsPage() {
     try {
       await apiFetch('/api/integrations', {
         method: 'POST',
-        body: JSON.stringify({ action: 'save_meta_token', meta_verify_token: metaTokenDraft.trim() }),
+        body: JSON.stringify({
+          action: 'save_meta_token',
+          meta_verify_token: metaTokenDraft.trim(),
+          meta_page_access_token: metaPageTokenDraft.trim() || undefined,
+        }),
       });
-      toast('Meta Verify Token updated!');
+      setMetaPageTokenDraft('');
+      toast('Meta settings saved!');
       await load();
     } catch (err: any) {
       toast(err.message, 'error');
@@ -384,6 +390,40 @@ print(res.json())`,
                     </button>
                   )}
                 </div>
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <label className="mb-1 block text-xs font-bold text-zinc-500">
+                3. Meta Page Access Token (Real Name, Mobile, Email fetch karne ke liye){' '}
+                {data.metaPageTokenSet ? (
+                  <span className="ml-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    ✓ Connected
+                  </span>
+                ) : (
+                  <span className="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                    Not Set
+                  </span>
+                )}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={metaPageTokenDraft}
+                  onChange={(e) => setMetaPageTokenDraft(e.target.value)}
+                  placeholder={data.metaPageTokenSet ? 'Token saved (paste new token to replace)' : 'Paste your EAAG/EAAQ Page Access Token...'}
+                  className="h-10 flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 font-mono text-xs text-zinc-900 outline-none focus:border-primary dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                />
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={saveMetaToken}
+                    disabled={savingMeta}
+                    className="h-10 rounded-xl bg-[#ED1C24] px-4 text-xs font-bold text-white"
+                  >
+                    Save Token
+                  </button>
+                )}
               </div>
             </div>
 

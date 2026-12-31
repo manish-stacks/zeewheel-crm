@@ -45,7 +45,8 @@ export async function GET(req: Request) {
       ),
     ]);
     const metaVerifyToken = await setting('meta_verify_token', 'gaadidesk-meta-verify');
-    return NextResponse.json({ ok: true, apiKeys, rules, webhooks, templates, sources, metaVerifyToken });
+    const metaPageTokenSet = Boolean((await setting('meta_page_access_token', '')) || (process.env.META_PAGE_ACCESS_TOKEN || '').trim());
+    return NextResponse.json({ ok: true, apiKeys, rules, webhooks, templates, sources, metaVerifyToken, metaPageTokenSet });
   } catch (err) {
     return handleApiError(err);
   }
@@ -85,6 +86,12 @@ export async function POST(req: Request) {
         "INSERT INTO system_settings (setting_key, setting_value) VALUES ('meta_verify_token', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
         [token]
       );
+      if (typeof body.meta_page_access_token === 'string' && body.meta_page_access_token.trim()) {
+        await DB.exec(
+          "INSERT INTO system_settings (setting_key, setting_value) VALUES ('meta_page_access_token', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)",
+          [body.meta_page_access_token.trim()]
+        );
+      }
       invalidateSettingsCache();
       return NextResponse.json({ ok: true, metaVerifyToken: token });
     }
